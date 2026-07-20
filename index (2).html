@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TPC Instruction Management System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        .nav-active { background-color: #1e3a8a; color: white; border-left: 4px solid #60a5fa; }
+        .nav-item { transition: all 0.2s ease-in-out; border-left: 4px solid transparent; }
+        .nav-item:hover:not(.nav-active) { background-color: #2e3b4e; color: white; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a8a8a8; }
+
+        /* Custom Hover Tooltip */
+        #status-tooltip {
+            position: absolute;
+            z-index: 1000;
+            display: none;
+            background: white;
+            border: 1px solid #e5e7eb;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            border-radius: 0.5rem;
+            padding: 1rem;
+            min-width: 250px;
+            pointer-events: none; /* Prevent tooltip from blocking mouse events */
+        }
+
+        /* Toast Notifications */
+        #toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 9999; }
+        .toast {
+            background: #1f2937; color: white; padding: 12px 20px; border-radius: 6px;
+            margin-top: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            opacity: 0; transform: translateY(20px); transition: all 0.3s ease;
+        }
+        .toast.show { opacity: 1; transform: translateY(0); }
+    </style>
+</head>
+<body class="h-screen flex overflow-hidden text-gray-800">
+
+    <!-- Sidebar Navigation -->
+    <aside class="w-64 bg-gray-900 text-gray-300 flex flex-col h-full shadow-xl z-20">
+        <div class="p-6 border-b border-gray-800 flex items-center gap-3">
+            <div class="bg-blue-600 text-white p-2 rounded-lg">
+                <i class="fa-solid fa-train-subway text-xl"></i>
+            </div>
+            <div>
+                <h1 class="text-white font-bold text-lg leading-tight">TPC Module</h1>
+                <p class="text-xs text-gray-400">OHE Admin System</p>
+            </div>
+        </div>
+        
+        <nav class="flex-1 py-4 flex flex-col gap-1">
+            <a href="#" onclick="navigate('dashboard')" id="nav-dashboard" class="nav-item nav-active flex items-center gap-3 px-6 py-3">
+                <i class="fa-solid fa-chart-line w-5 text-center"></i>
+                <span class="font-medium">Dashboard</span>
+            </a>
+            <a href="#" onclick="navigate('tpc')" id="nav-tpc" class="nav-item flex items-center gap-3 px-6 py-3">
+                <i class="fa-solid fa-pen-to-square w-5 text-center"></i>
+                <span class="font-medium">TPC Entry (Admin)</span>
+            </a>
+            <a href="#" onclick="navigate('field')" id="nav-field" class="nav-item flex items-center gap-3 px-6 py-3">
+                <i class="fa-solid fa-hard-hat w-5 text-center"></i>
+                <span class="font-medium">Field Entry (Depot)</span>
+            </a>
+        </nav>
+
+        <div class="p-4 border-t border-gray-800 text-xs text-center text-gray-500">
+            v1.0 &copy; 2026 TPC Admin
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 flex flex-col h-full overflow-hidden bg-gray-50 relative">
+        
+        <!-- Header -->
+        <header class="bg-white border-b border-gray-200 px-8 py-4 flex justify-between items-center z-10 shadow-sm">
+            <h2 id="page-title" class="text-2xl font-semibold text-gray-800">Dashboard Overview</h2>
+            <div class="flex items-center gap-4">
+                <span class="text-sm font-medium bg-blue-100 text-blue-800 py-1 px-3 rounded-full border border-blue-200">
+                    <i class="fa-regular fa-user mr-1"></i> Admin User
+                </span>
+            </div>
+        </header>
+
+        <!-- Scrollable Content -->
+        <div class="flex-1 overflow-y-auto p-8 relative">
+            
+            <!-- MODULE 1: DASHBOARD -->
+            <section id="view-dashboard" class="block animate-fade-in">
+                
+                <!-- Global KPI -->
+                <div class="bg-gradient-to-r from-blue-700 to-blue-900 rounded-xl shadow-lg p-6 mb-8 text-white">
+                    <h3 class="text-lg font-medium text-blue-100 mb-4 uppercase tracking-wider"><i class="fa-solid fa-globe mr-2"></i> TPC Global Overview</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="bg-white/10 rounded-lg p-4 border border-white/20">
+                            <p class="text-blue-200 text-sm font-medium">Total Instructions</p>
+                            <p class="text-4xl font-bold mt-1" id="kpi-global-total">0</p>
+                        </div>
+                        <div class="bg-white/10 rounded-lg p-4 border border-white/20">
+                            <p class="text-blue-200 text-sm font-medium">Total Completed</p>
+                            <p class="text-4xl font-bold mt-1 text-green-400" id="kpi-global-comp">0</p>
+                        </div>
+                        <div class="bg-white/10 rounded-lg p-4 border border-white/20">
+                            <p class="text-blue-200 text-sm font-medium">Total Pending</p>
+                            <p class="text-4xl font-bold mt-1 text-yellow-300" id="kpi-global-pend">0</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Depot-wise KPIs -->
+                <h3 class="text-lg font-semibold text-gray-700 mb-4 border-b pb-2">Depot-wise Status</h3>
+                <div class="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8" id="depot-kpi-container">
+                    <!-- Injected via JS -->
+                </div>
+
+                <!-- Dashboard Data Table -->
+                <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                    <div class="p-4 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
+                        <h3 class="font-semibold text-gray-700">Recent Instructions</h3>
+                        <div class="flex gap-2">
+                            <select id="filter-depot" class="text-sm border border-gray-300 rounded-md px-3 py-1.5 outline-none focus:border-blue-500" onchange="renderDashboardTable()">
+                                <option value="All">All Depots</option>
+                                <option value="BCT">BCT</option>
+                                <option value="ADH">ADH</option>
+                                <option value="BVI (S)">BVI (S)</option>
+                                <option value="BVI (N)">BVI (N)</option>
+                                <option value="BYR">BYR</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-white text-gray-500 text-xs uppercase tracking-wider border-b">
+                                    <th class="p-4 font-medium">ID</th>
+                                    <th class="p-4 font-medium">Date</th>
+                                    <th class="p-4 font-medium">Priority</th>
+                                    <th class="p-4 font-medium">Instruction</th>
+                                    <th class="p-4 font-medium">Deadline</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dashboard-tbody" class="text-sm text-gray-700 divide-y divide-gray-100">
+                                <!-- Injected via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- MODULE 2: TPC MODULE (ADMIN) -->
+            <section id="view-tpc" class="hidden animate-fade-in">
+                <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-8">
+                    <div class="p-6 border-b border-gray-200 bg-gray-50">
+                        <h3 class="font-semibold text-gray-800 text-lg">Issue New Instruction</h3>
+                    </div>
+                    <form id="form-tpc" class="p-6 space-y-6" onsubmit="handleTpcSubmit(event)">
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <!-- Date -->
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Issue Date</label>
+                                <input type="date" id="tpc-date" required class="w-full border border-gray-300 rounded-md p-2.5 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            
+                            <!-- Deadline -->
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Limit Date (Deadline)</label>
+                                <input type="date" id="tpc-deadline" required class="w-full border border-gray-300 rounded-md p-2.5 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+
+                            <!-- Depot Selection -->
+                            <div class="md:col-span-2 bg-gray-50 p-4 rounded-lg border border-gray-200">
+                                <label class="block text-sm font-medium text-gray-700 mb-3">Assign to Depots</label>
+                                <div class="flex flex-wrap items-center gap-6">
+                                    <label class="flex items-center gap-2 font-semibold text-blue-700 cursor-pointer">
+                                        <input type="checkbox" id="tpc-depot-all" onchange="toggleAllDepots(this)" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"> Select All
+                                    </label>
+                                    <label class="flex items-center gap-2 cursor-pointer">
+                                        <input type="checkbox" name="tpc-depot" value="BCT" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"> BCT
+                                    </label>
+                                    <label class="flex items-center gap-2 cursor-pointer">
+                                        <input type="checkbox" name="tpc-depot" value="ADH" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"> ADH
+                                    </label>
+                                    <label class="flex items-center gap-2 cursor-pointer">
+                                        <input type="checkbox" name="tpc-depot" value="BVI (S)" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"> BVI (S)
+                                    </label>
+                                    <label class="flex items-center gap-2 cursor-pointer">
+                                        <input type="checkbox" name="tpc-depot" value="BVI (N)" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"> BVI (N)
+                                    </label>
+                                    <label class="flex items-center gap-2 cursor-pointer">
+                                        <input type="checkbox" name="tpc-depot" value="BYR" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"> BYR
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- Priority -->
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Instruction Priority</label>
+                                <select id="tpc-priority" required class="w-full md:w-1/3 border border-gray-300 rounded-md p-2.5 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                    <option value="Low">Low</option>
+                                    <option value="Medium" selected>Medium</option>
+                                    <option value="High" class="text-orange-600 font-semibold">High</option>
+                                    <option value="Urgent" class="text-red-600 font-bold">Urgent</option>
+                                </select>
+                            </div>
+
+                            <!-- Message -->
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Instruction Message</label>
+                                <textarea id="tpc-message" rows="4" required placeholder="Enter instruction details here..." class="w-full border border-gray-300 rounded-md p-2.5 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"></textarea>
+                            </div>
+
+                            <!-- Attachments -->
+                            <div class="md:col-span-2 grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Upload PDF/Document</label>
+                                    <input type="file" id="tpc-file" accept=".pdf,.doc,.docx" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 border border-gray-300 rounded-md">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Upload Photo</label>
+                                    <input type="file" id="tpc-photo" accept="image/*" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-green-50 file:text-green-700 hover:file:bg-green-100 border border-gray-300 rounded-md">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">External Link URL</label>
+                                    <input type="url" id="tpc-link" placeholder="https://" class="w-full border border-gray-300 rounded-md p-2.5 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-4 border-t border-gray-200 flex justify-end">
+                            <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 px-6 rounded-lg shadow-sm transition-colors flex items-center gap-2">
+                                <i class="fa-solid fa-paper-plane"></i> Submit Instruction
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- MODULE 3: FIELD ENTRY (DEPOTS) -->
+            <section id="view-field" class="hidden animate-fade-in">
+                
+                <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-8">
+                    <div class="p-6 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
+                        <h3 class="font-semibold text-gray-800 text-lg">Depot Field Entry</h3>
+                        <span class="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded-full border border-yellow-200"><i class="fa-solid fa-clock"></i> Auto-timestamps on save</span>
+                    </div>
+                    
+                    <form id="form-field" class="p-6 space-y-6" onsubmit="handleFieldSubmit(event)">
+                        <!-- Hidden ID for Editing -->
+                        <input type="hidden" id="field-entry-id" value="">
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            
+                            <!-- Link to Instruction -->
+                            <div class="md:col-span-3">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Select Instruction Reference</label>
+                                <select id="field-instruction-id" required class="w-full border border-gray-300 rounded-md p-2.5 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-blue-50 font-medium">
+                                    <!-- Populated via JS -->
+                                </select>
+                            </div>
+
+                            <!-- Date & Depot -->
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Execution Date</label>
+                                <input type="date" id="field-date" required class="w-full border border-gray-300 rounded-md p-2.5 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Depot</label>
+                                <select id="field-depot" required class="w-full border border-gray-300 rounded-md p-2.5 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                    <option value="" disabled selected>Select Depot...</option>
+                                    <option value="BCT">BCT</option>
+                                    <option value="ADH">ADH</option>
+                                    <option value="BVI (S)">BVI (S)</option>
+                                    <option value="BVI (N)">BVI (N)</option>
+                                    <option value="BYR">BYR</option>
+                                </select>
+                            </div>
+                            
+                            <!-- Location Details -->
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Section</label>
+                                <input type="text" id="field-section" required placeholder="e.g., CCG-BCT" class="w-full border border-gray-300 rounded-md p-2.5 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Line</label>
+                                <input type="text" id="field-line" required placeholder="e.g., UP Local" class="w-full border border-gray-300 rounded-md p-2.5 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Location Details</label>
+                                <input type="text" id="field-location" required placeholder="Mast number, KM, etc." class="w-full border border-gray-300 rounded-md p-2.5 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+
+                            <!-- Dynamic Data Entry (Holdings) -->
+                            <div class="md:col-span-3 bg-gray-50 p-4 rounded-lg border border-gray-200 grid grid-cols-1 md:grid-cols-3 gap-6">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Total Holdings</label>
+                                    <input type="number" min="0" id="field-total" required oninput="calculateBalance()" class="w-full border border-gray-300 rounded-md p-2.5 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Attended</label>
+                                    <input type="number" min="0" id="field-attended" required oninput="calculateBalance()" class="w-full border border-gray-300 rounded-md p-2.5 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Balance</label>
+                                    <input type="number" id="field-balance" readonly class="w-full border border-gray-300 bg-gray-200 text-gray-600 font-bold rounded-md p-2.5 outline-none cursor-not-allowed">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-4 border-t border-gray-200 flex justify-end gap-3">
+                            <button type="button" onclick="resetFieldForm()" class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-medium py-2.5 px-6 rounded-lg transition-colors">
+                                Clear / Cancel
+                            </button>
+                            <button type="submit" id="btn-save-entry" class="bg-green-600 hover:bg-green-700 text-white font-medium py-2.5 px-6 rounded-lg shadow-sm transition-colors flex items-center gap-2">
+                                <i class="fa-solid fa-save"></i> Save Entry
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Data Table for Entries -->
+                <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                    <div class="p-4 border-b border-gray-200 bg-gray-50">
+                        <h3 class="font-semibold text-gray-700">Recent Field Entries</h3>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-white text-gray-500 text-xs uppercase tracking-wider border-b">
+                                    <th class="p-4 font-medium">Timestamp</th>
+                                    <th class="p-4 font-medium">Instruction ID</th>
+                                    <th class="p-4 font-medium">Depot</th>
+                                    <th class="p-4 font-medium">Sec/Line/Loc</th>
+                                    <th class="p-4 font-medium text-center">T / A / B</th>
+                                    <th class="p-4 font-medium text-center">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="field-tbody" class="text-sm text-gray-700 divide-y divide-gray-100">
+                                <!-- Injected via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </section>
+        </div>
+    </main>
+
+    <!-- Custom Tooltip for Dashboard Hover -->
+    <div id="status-tooltip">
+        <h4 class="font-bold text-gray-800 border-b pb-2 mb-2 text-sm" id="tt-title">Instruction Status</h4>
+        <div id="tt-content" class="space-y-1 text-sm">
+            <!-- Populated via JS -->
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container"></div>
+
+    <script>
+        // ==========================================
+        // MOCK BACKEND (Simulating Google Apps Script)
+        // In a real environment, replace these functions 
+        // with google.script.run calls.
+        // ==========================================
+        
+        const DEPOTS = ["BCT", "ADH", "BVI (S)", "BVI (N)", "BYR"];
+        
+        let db = {
+            instructions: [
+                { id: "INS-1001", date: "2026-07-18", priority: "Urgent", limitDate: "2026-07-22", message: "Check OHE mast alignments due to heavy winds.", assignedDepots: ["BCT", "ADH", "BVI (S)"], file: "", photo: "", link: "", createdBy: "Admin" },
+                { id: "INS-1002", date: "2026-07-19", priority: "Medium", limitDate: "2026-07-25", message: "Routine maintenance of insulators.", assignedDepots: ["BCT", "ADH", "BVI (S)", "BVI (N)", "BYR"], file: "", photo: "", link: "", createdBy: "Admin" },
+            ],
+            fieldEntries: [
+                { id: "FE-1", insId: "INS-1001", timestamp: "2026-07-18 14:30:00", date: "2026-07-18", depot: "BCT", section: "CCG-BCT", line: "UP", location: "Mast 45/2", total: 10, attended: 10, balance: 0 },
+                { id: "FE-2", insId: "INS-1001", timestamp: "2026-07-19 09:15:00", date: "2026-07-19", depot: "ADH", section: "BCT-ADH", line: "DN", location: "KM 12-15", total: 15, attended: 5, balance: 10 },
+            ]
+        };
+
+        // Utility to generate IDs
+        function generateId(prefix) {
+            return prefix + '-' + Math.floor(Math.random() * 9000 + 1000);
+        }
+
+        // ==========================================
+        // UI & NAVIGATION LOGIC
+        // ==========================================
+        
+        window.onload = () => {
+            // Set default dates to today
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('tpc-date').value = today;
+            document.getElementById('field-date').value = today;
+            
+            // Initialize Dashboard
+            refreshAllViews();
+        };
+
+        function navigate(module) {
+            // Update Active Nav Style
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('nav-active'));
+            document.getElementById('nav-' + module).classList.add('nav-active');
+
+            // Hide All Sections
+            document.getElementById('view-dashboard').classList.add('hidden');
+            document.getElementById('view-tpc').classList.add('hidden');
+            document.getElementById('view-field').classList.add('hidden');
+
+            // Show Target & Update Title
+            const titles = { 'dashboard': 'Dashboard Overview', 'tpc': 'TPC Instruction Creation', 'field': 'Depot Field Entry' };
+            document.getElementById('page-title').innerText = titles[module];
+            document.getElementById('view-' + module).classList.remove('hidden');
+
+            refreshAllViews();
+        }
+
+        // ==========================================
+        // DASHBOARD LOGIC
+        // ==========================================
+
+        function refreshAllViews() {
+            renderDashboardKPIs();
+            renderDashboardTable();
+            populateInstructionDropdown();
+            renderFieldTable();
+        }
+
+        function calculateDepotStatus(insId, depot) {
+            // Check if assigned
+            const ins = db.instructions.find(i => i.id === insId);
+            if (!ins || !ins.assignedDepots.includes(depot)) return "Not Assigned";
+
+            // Find latest entry for this instruction + depot
+            const entries = db.fieldEntries.filter(e => e.insId === insId && e.depot === depot);
+            if (entries.length === 0) return "Pending";
+
+            // Aggregate totals (in a real app, logic might vary, here we sum them up or check latest balance)
+            let total = 0;
+            let attended = 0;
+            entries.forEach(e => { total += parseInt(e.total); attended += parseInt(e.attended); });
+            
+            if (attended >= total && total > 0) return "Completed";
+            if (attended > 0) return "In Progress";
+            return "Pending";
+        }
+
+        function renderDashboardKPIs() {
+            let gTotal = db.instructions.length;
+            let gCompleted = 0;
+            
+            // Generate Depot Cards
+            const container = document.getElementById('depot-kpi-container');
+            container.innerHTML = '';
+
+            let totalAssignedGlobal = 0;
+            let totalCompletedGlobal = 0;
+
+            DEPOTS.forEach(depot => {
+                let assigned = 0;
+                let completed = 0;
+                
+                db.instructions.forEach(ins => {
+                    if (ins.assignedDepots.includes(depot)) {
+                        assigned++;
+                        if (calculateDepotStatus(ins.id, depot) === "Completed") completed++;
+                    }
+                });
+
+                totalAssignedGlobal += assigned;
+                totalCompletedGlobal += completed;
+
+                let pending = assigned - completed;
+                
+                // Set color based on pending
+                let borderClass = pending > 0 ? 'border-orange-300' : 'border-green-300';
+                
+                container.innerHTML += `
+                    <div class="bg-white rounded-lg p-4 border-t-4 ${borderClass} shadow-sm">
+                        <h4 class="font-bold text-gray-800 text-center mb-2 border-b pb-1">${depot}</h4>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-gray-500">Assigned:</span> <span class="font-bold text-gray-800">${assigned}</span>
+                        </div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-gray-500">Completed:</span> <span class="font-bold text-green-600">${completed}</span>
+                        </div>
+                        <div class="flex justify-between text-xs">
+                            <span class="text-gray-500">Pending:</span> <span class="font-bold text-orange-500">${pending}</span>
+                        </div>
+                    </div>
+                `;
+            });
+
+            // Very simple global completion logic for demo
+            document.getElementById('kpi-global-total').innerText = gTotal;
+            document.getElementById('kpi-global-comp').innerText = totalCompletedGlobal;
+            document.getElementById('kpi-global-pend').innerText = totalAssignedGlobal - totalCompletedGlobal;
+        }
+
+        function renderDashboardTable() {
+            const tbody = document.getElementById('dashboard-tbody');
+            const filter = document.getElementById('filter-depot').value;
+            tbody.innerHTML = '';
+
+            db.instructions.forEach(ins => {
+                // Apply filter
+                if (filter !== 'All' && !ins.assignedDepots.includes(filter)) return;
+
+                let priorityClass = "bg-gray-100 text-gray-800";
+                if(ins.priority === "Urgent") priorityClass = "bg-red-100 text-red-800";
+                if(ins.priority === "High") priorityClass = "bg-orange-100 text-orange-800";
+                if(ins.priority === "Medium") priorityClass = "bg-blue-100 text-blue-800";
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-blue-50 cursor-pointer transition-colors relative";
+                
+                // Attach Tooltip Events
+                tr.addEventListener('mouseenter', (e) => showTooltip(e, ins));
+                tr.addEventListener('mousemove', (e) => moveTooltip(e));
+                tr.addEventListener('mouseleave', hideTooltip);
+
+                tr.innerHTML = `
+                    <td class="p-4 font-medium text-blue-600">${ins.id}</td>
+                    <td class="p-4">${ins.date}</td>
+                    <td class="p-4"><span class="px-2 py-1 rounded text-xs font-semibold ${priorityClass}">${ins.priority}</span></td>
+                    <td class="p-4 truncate max-w-xs" title="${ins.message}">${ins.message}</td>
+                    <td class="p-4 font-medium">${ins.limitDate}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        const tooltip = document.getElementById('status-tooltip');
+        
+        function showTooltip(e, ins) {
+            const content = document.getElementById('tt-content');
+            document.getElementById('tt-title').innerText = `Status: ${ins.id}`;
+            content.innerHTML = '';
+
+            DEPOTS.forEach(depot => {
+                const status = calculateDepotStatus(ins.id, depot);
+                let color = "text-gray-500";
+                let icon = "fa-minus";
+                if(status === "Completed") { color = "text-green-600"; icon = "fa-check-circle"; }
+                if(status === "Pending") { color = "text-orange-500"; icon = "fa-clock"; }
+                if(status === "In Progress") { color = "text-blue-500"; icon = "fa-spinner"; }
+
+                content.innerHTML += `
+                    <div class="flex justify-between items-center py-1 border-b border-gray-100 last:border-0">
+                        <span class="font-medium text-gray-700">${depot}</span>
+                        <span class="${color} flex items-center gap-1 text-xs font-semibold"><i class="fa-solid ${icon}"></i> ${status}</span>
+                    </div>
+                `;
+            });
+
+            tooltip.style.display = 'block';
+            moveTooltip(e);
+        }
+
+        function moveTooltip(e) {
+            // Offset to avoid blocking the cursor
+            tooltip.style.left = (e.pageX + 15) + 'px';
+            tooltip.style.top = (e.pageY + 15) + 'px';
+        }
+
+        function hideTooltip() {
+            tooltip.style.display = 'none';
+        }
+
+        // ==========================================
+        // TPC MODULE LOGIC
+        // ==========================================
+
+        function toggleAllDepots(checkbox) {
+            const checkboxes = document.getElementsByName('tpc-depot');
+            checkboxes.forEach(cb => cb.checked = checkbox.checked);
+        }
+
+        function handleTpcSubmit(e) {
+            e.preventDefault();
+            
+            const depots = [];
+            document.getElementsByName('tpc-depot').forEach(cb => {
+                if(cb.checked) depots.push(cb.value);
+            });
+
+            if (depots.length === 0) {
+                showToast("Please select at least one Depot.", "error");
+                return;
+            }
+
+            const newInstruction = {
+                id: generateId("INS"),
+                date: document.getElementById('tpc-date').value,
+                priority: document.getElementById('tpc-priority').value,
+                limitDate: document.getElementById('tpc-deadline').value,
+                message: document.getElementById('tpc-message').value,
+                assignedDepots: depots,
+                file: "simulation_url",
+                photo: "simulation_url",
+                link: document.getElementById('tpc-link').value,
+                createdBy: "Admin"
+            };
+
+            // SIMULATE SAVING TO GOOGLE SHEETS
+            db.instructions.unshift(newInstruction); 
+            
+            document.getElementById('form-tpc').reset();
+            showToast(`Instruction ${newInstruction.id} issued successfully!`, "success");
+            refreshAllViews();
+            
+            // Jump to dashboard to see it
+            setTimeout(() => navigate('dashboard'), 1500);
+        }
+
+        // ==========================================
+        // FIELD ENTRY LOGIC
+        // ==========================================
+
+        function populateInstructionDropdown() {
+            const select = document.getElementById('field-instruction-id');
+            select.innerHTML = '<option value="" disabled selected>Select Instruction ID...</option>';
+            db.instructions.forEach(ins => {
+                select.innerHTML += `<option value="${ins.id}">${ins.id} - ${ins.priority} - ${ins.message.substring(0, 30)}...</option>`;
+            });
+        }
+
+        function calculateBalance() {
+            const total = parseInt(document.getElementById('field-total').value) || 0;
+            const attended = parseInt(document.getElementById('field-attended').value) || 0;
+            document.getElementById('field-balance').value = Math.max(0, total - attended);
+        }
+
+        function handleFieldSubmit(e) {
+            e.preventDefault();
+            
+            const editId = document.getElementById('field-entry-id').value;
+            const now = new Date();
+            const timestamp = now.toISOString().replace('T', ' ').substring(0, 19);
+
+            const entryData = {
+                id: editId || generateId("FE"),
+                insId: document.getElementById('field-instruction-id').value,
+                timestamp: timestamp,
+                date: document.getElementById('field-date').value,
+                depot: document.getElementById('field-depot').value,
+                section: document.getElementById('field-section').value,
+                line: document.getElementById('field-line').value,
+                location: document.getElementById('field-location').value,
+                total: document.getElementById('field-total').value,
+                attended: document.getElementById('field-attended').value,
+                balance: document.getElementById('field-balance').value
+            };
+
+            // SIMULATE SAVING TO DB
+            if (editId) {
+                const index = db.fieldEntries.findIndex(e => e.id === editId);
+                if(index > -1) db.fieldEntries[index] = entryData;
+                showToast("Entry updated successfully", "success");
+            } else {
+                db.fieldEntries.unshift(entryData);
+                showToast("Entry saved successfully", "success");
+            }
+
+            resetFieldForm();
+            refreshAllViews();
+        }
+
+        function editEntry(id) {
+            const entry = db.fieldEntries.find(e => e.id === id);
+            if(!entry) return;
+
+            document.getElementById('field-entry-id').value = entry.id;
+            document.getElementById('field-instruction-id').value = entry.insId;
+            document.getElementById('field-date').value = entry.date;
+            document.getElementById('field-depot').value = entry.depot;
+            document.getElementById('field-section').value = entry.section;
+            document.getElementById('field-line').value = entry.line;
+            document.getElementById('field-location').value = entry.location;
+            document.getElementById('field-total').value = entry.total;
+            document.getElementById('field-attended').value = entry.attended;
+            
+            calculateBalance();
+            document.getElementById('btn-save-entry').innerHTML = '<i class="fa-solid fa-pen"></i> Update Entry';
+            document.getElementById('btn-save-entry').className = "bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 px-6 rounded-lg shadow-sm transition-colors flex items-center gap-2";
+            
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function deleteEntry(id) {
+            // Using custom toast/modal logic is preferred, but for immediate safety confirmation simulating a clean approach:
+            if(confirm("Are you sure you want to delete this entry? This action cannot be undone.")) {
+                db.fieldEntries = db.fieldEntries.filter(e => e.id !== id);
+                showToast("Entry deleted.", "success");
+                renderFieldTable();
+                renderDashboardKPIs(); // Update KPIs
+            }
+        }
+
+        function resetFieldForm() {
+            document.getElementById('form-field').reset();
+            document.getElementById('field-entry-id').value = "";
+            document.getElementById('field-date').value = new Date().toISOString().split('T')[0];
+            document.getElementById('btn-save-entry').innerHTML = '<i class="fa-solid fa-save"></i> Save Entry';
+            document.getElementById('btn-save-entry').className = "bg-green-600 hover:bg-green-700 text-white font-medium py-2.5 px-6 rounded-lg shadow-sm transition-colors flex items-center gap-2";
+        }
+
+        function renderFieldTable() {
+            const tbody = document.getElementById('field-tbody');
+            tbody.innerHTML = '';
+
+            db.fieldEntries.forEach(entry => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-gray-50";
+                tr.innerHTML = `
+                    <td class="p-4 text-xs text-gray-500">${entry.timestamp}</td>
+                    <td class="p-4 font-bold text-blue-700">${entry.insId}</td>
+                    <td class="p-4 font-medium">${entry.depot}</td>
+                    <td class="p-4 text-xs">${entry.section} / ${entry.line} / ${entry.location}</td>
+                    <td class="p-4 text-center">
+                        <span class="font-bold">${entry.total}</span> / 
+                        <span class="text-green-600 font-bold">${entry.attended}</span> / 
+                        <span class="text-red-500 font-bold">${entry.balance}</span>
+                    </td>
+                    <td class="p-4 text-center">
+                        <button onclick="editEntry('${entry.id}')" class="text-blue-500 hover:text-blue-700 mr-2" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>
+                        <button onclick="deleteEntry('${entry.id}')" class="text-red-500 hover:text-red-700" title="Delete"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // ==========================================
+        // UTILITIES
+        // ==========================================
+        function showToast(message, type="success") {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            if (type === "error") toast.style.backgroundColor = "#ef4444";
+            else if (type === "success") toast.style.backgroundColor = "#10b981";
+            
+            toast.innerHTML = `<i class="fa-solid ${type === 'success' ? 'fa-check-circle' : 'fa-circle-exclamation'} mr-2"></i> ${message}`;
+            container.appendChild(toast);
+            
+            // Trigger animation
+            setTimeout(() => toast.classList.add('show'), 10);
+            
+            // Remove after 3 seconds
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+    </script>
+</body>
+</html>
